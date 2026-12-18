@@ -259,6 +259,26 @@ test("write request sends only the sections the pages cite", async () => {
 
 // ── AI client ────────────────────────────────────────────────
 
+test("client: a used-up quota is recognised in its known and likely forms, not confused with credentials", async () => {
+  const kind = (e) => toAiError(e).kind;
+  for (const e of [
+    { code: "APP_ERR_QUOTA_EXCEEDED", message: "quota exceeded" },
+    { code: "APP_QUOTA_EXCEEDED" },
+    { message: "Insufficient credits for this request" },
+    { code: "402", message: "Payment Required" },
+    { message: "insufficient_balance" },
+  ]) assert.equal(kind(e), "quota", JSON.stringify(e));
+  assert.equal(kind({ code: "APP_ERR_NO_CREDENTIALS", message: "missing credentials" }), "provider");
+  const err = toAiError({ code: "APP_ERR_QUOTA_EXCEEDED" });
+  assert.match(err.message, /额度已用完/);
+  assert.match(err.message, /继续编辑和导出/);
+  // A stream that fails up front with a quota error surfaces as a quota AiError.
+  const llm = { complete: async () => { throw Object.assign(new Error("quota"), { code: "APP_ERR_QUOTA_EXCEEDED" }); }, async *stream() { yield { event: "error", code: "APP_ERR_QUOTA_EXCEEDED", message: "quota exceeded" }; } };
+  const ai = createAi(llm);
+  await assert.rejects(ai.complete({ system: "s", user: "u", feature: "plan" }), (e) => e instanceof AiError && e.kind === "quota");
+  await assert.rejects(ai.stream({ system: "s", user: "u", feature: "write" }, () => {}), (e) => e instanceof AiError && e.kind === "quota");
+});
+
 test("client: request defaults, usage, stream fallback and error kinds", async () => {
   const usage = [];
   const llm = fakeLlm({ plan: "{}", write: "abc" });

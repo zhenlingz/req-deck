@@ -14,12 +14,18 @@ export class AiError extends Error {
   }
 }
 
+// Out of credits / over the platform's call limit. Seen: APP_ERR_QUOTA_EXCEEDED (SDK docs), APP_QUOTA_EXCEEDED
+// (dev server); the rest are defensive guesses at billing wording. ("credit" does not match "credentials".)
+const QUOTA = /quota|credit|insufficient[ _-]?(balance|funds)|payment[ _-]?required|余额不足|额度不足|额度已用完/i;
+
+export const QUOTA_MESSAGE = "你的 Anna AI 额度已用完（或暂时达到调用上限）。上传的材料、已生成的页面和保存的作品都还在，可以继续编辑和导出；额度恢复后点「重试」即可继续。";
+
 export function toAiError(err) {
   if (err instanceof AiError) return err;
   const code = String(err?.code ?? "");
   const text = `${code} ${err?.message ?? ""}`;
   if (code === "llm_disabled") return new AiError("disabled", "开发模式下 AI 已关闭（--no-llm），可以载入示例结果体验流程。", err);
-  if (/quota/i.test(text)) return new AiError("quota", "AI 额度不足。已解析的材料和已生成的页面都会保留，额度恢复后可以继续。", err);
+  if (QUOTA.test(text) || code === "402") return new AiError("quota", QUOTA_MESSAGE, err);
   if (/ModelNotFound|no longer available|model[^.]{0,40}not (found|available)|no provider serves/i.test(text)) {
     // The user's default model is gone upstream (seen on staging: a retired OpenRouter model). Retrying won't help.
     return new AiError("model", "你在 Anna 里设置的 AI 模型目前不可用（服务商已下线）。请在 Anna「Advanced → LLM」里换一个模型后再试，例如 Qwen3.8 Flash。", err);

@@ -120,6 +120,7 @@ function renderUsage() {
   $usage.textContent = u.calls
     ? `本次会话 AI 调用 ${u.calls} 次${u.cuKnown ? ` · 消耗 ${Math.round(u.cu * 100) / 100} CU` : ""}${u.tokens ? ` · 约 ${u.tokens.toLocaleString()} tokens` : ""}`
     : "本次会话 AI 消耗：0";
+  if (state.aiBlocked === "quota") $usage.textContent += " · AI 额度已用完";
 }
 
 function recordUsage(u) {
@@ -518,6 +519,9 @@ function viewSettings() {
 const signatureOf = (context) => `${context.signature}|${state.settings.audience}|${state.settings.minutes}`;
 const demoAi = () => createAi(createDemoLlm(), {});
 const isBlocked = () => state.aiBlocked === "disabled" || state.aiBlocked === "standalone";
+/** The last real call said the quota is used up: offer the demo next to "retry" (retrying costs nothing while it is). */
+const outOfQuota = () => state.aiBlocked === "quota";
+const BLOCKING = new Set(["disabled", "standalone", "quota"]);
 
 /** A button that needs a second click, for actions that spend quota again (no confirm() in the sandbox). */
 function confirmButton(label, confirmLabel, onConfirm, cls = "btn") {
@@ -559,13 +563,15 @@ function viewPlanStart() {
     body = h(
       "div",
       { class: "stack-sm" },
-      state.planError ? h("div", { class: `notice ${isBlocked() ? "warn" : "err"}` }, state.planError.message) : null,
+      state.planError ? h("div", { class: `notice ${isBlocked() || outOfQuota() ? "warn" : "err"}` }, state.planError.message) : null,
       h("div", { class: "estimate" }, `本次规划会调用 1 次 AI：发送约 ${inTokens.toLocaleString()} tokens，返回约 ${outTokens.toLocaleString()} tokens。实际消耗以 Anna 计费为准。`),
     );
   }
 
   const actions = [h("button", { class: "btn", disabled: !!state.planning, onclick: () => goTo(2) }, "上一步")];
-  if (isBlocked()) actions.push(h("button", { class: "btn primary", disabled: !!state.planning, onclick: () => runPlan({ demo: true }) }, "载入示例结果（不消耗额度）"));
+  const demoButton = h("button", { class: "btn primary", disabled: !!state.planning, onclick: () => runPlan({ demo: true }) }, "载入示例结果（不消耗额度）");
+  if (isBlocked()) actions.push(demoButton);
+  else if (outOfQuota()) actions.push(h("button", { class: "btn", disabled: !!state.planning, onclick: () => runPlan() }, "重试"), demoButton);
   else actions.push(h("button", { class: "btn primary", disabled: !!state.planning, onclick: () => runPlan() }, state.planError ? "重试" : "生成大纲"));
 
   return h(
@@ -581,7 +587,7 @@ function viewPlanStart() {
       h("li", {}, `发送给 AI 的内容：${context.docs.length} 个章节，约 ${context.tokens.toLocaleString()} tokens`),
     ),
     body,
-    isBlocked() ? h("p", { class: "muted" }, "示例结果来自一份虚构的《会员积分系统升级需求说明书》，与你上传的文件无关，只用来体验后续流程。") : null,
+    isBlocked() || outOfQuota() ? h("p", { class: "muted" }, "示例结果来自一份虚构的《会员积分系统升级需求说明书》，与你上传的文件无关，只用来体验后续流程。") : null,
     h("div", { class: "actions" }, actions),
   );
 }
@@ -598,11 +604,12 @@ async function runPlan({ demo = false } = {}) {
     state.plan = plan;
     state.context = context;
     state.demo = demo;
+    if (!demo && outOfQuota()) state.aiBlocked = null; // the quota is back
     if (truncated) notify("warn", "大纲输出达到长度上限，末尾可能不完整，请检查后再撰写。");
   } catch (err) {
     console.warn("[req-deck] plan failed", err);
     state.planError = err instanceof AiError ? err : toAiError(err);
-    if (state.planError.kind === "disabled" || state.planError.kind === "standalone") state.aiBlocked = state.planError.kind;
+    if (BLOCKING.has(state.planError.kind)) state.aiBlocked = state.planError.kind;
   } finally {
     state.planning = null;
     render();
@@ -720,6 +727,7 @@ function viewPlanReview() {
   return h(
     "div",
     { class: "stack" },
+    outOfQuota() && !state.demo ? h("div", { class: "notice warn" }, "AI 额度已用完，现在撰写会失败。可以先修改大纲，额度恢复后再点「开始撰写」。") : null,
     stale ? h("div", { class: "notice warn" }, "你在上一步修改了材料或设置，这份大纲仍基于修改前的内容。", " ", confirmButton("按新内容重新生成", "再点一次：重新生成会消耗额度", () => runPlan({ demo: state.demo }), "btn small")) : null,
     state.demo ? h("div", { class: "notice" }, "示例结果：内容来自虚构的《会员积分系统升级需求说明书》，与你上传的文件无关。") : null,
     h(
@@ -809,8 +817,9 @@ async function writePages(pages) {
   } catch (err) {
     console.warn("[req-deck] write failed", err);
     run.error = toAiError(err);
-    if (run.error.kind === "disabled" || run.error.kind === "standalone") state.aiBlocked = run.error.kind;
   }
+  if (BLOCKING.has(run.error?.kind)) state.aiBlocked = run.error.kind;
+  else if (run.done && !state.demo && outOfQuota()) state.aiBlocked = null; // the quota is back
   if (state.run !== run) return;
   run.status = run.pending.size === 0 ? "done" : run.error && !run.done ? "error" : "partial";
   delete run.controller;
@@ -844,7 +853,7 @@ function writingBanner() {
   const canRetry = state.demo || !isBlocked();
   return h(
     "div",
-    { class: `notice ${run.status === "error" ? "err" : "warn"} run-left` },
+    { class: `notice ${run.status === "error" && run.error?.kind !== "quota" ? "err" : "warn"} run-left` },
     h("span", {}, `${why} 还有 ${left.length} 页没有生成。`),
     canRetry ? h("button", { class: "btn small-btn", onclick: () => writePages(remainingPages()) }, run.status === "error" ? "重试" : `继续生成剩余 ${left.length} 页`) : null,
     h("button", { class: "btn small-btn", onclick: () => { run.pending.clear(); render(); } }, "改为手动填写"),

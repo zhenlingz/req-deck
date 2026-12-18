@@ -202,7 +202,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 /* ── Step 4: editor ──────────────────────── */
 .view.wide { padding: 16px; }
 .editor-wrap { display: grid; gap: 12px; max-width: 1240px; margin: 0 auto; }
-.editor-wrap > .notice { margin: 0; background: var(--primary-soft); color: var(--primary); }
+.editor-wrap > .notice { margin: 0; }
+.editor-wrap > .notice:not(.warn):not(.err):not(.ok) { background: var(--primary-soft); color: var(--primary); }
 .editor { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .editor-toolbar { display: flex; align-items: center; gap: 16px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .editor-toolbar .btn.primary { margin-left: auto; }
@@ -289,7 +290,6 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .run-banner .btn { margin-left: auto; }
 .run-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; }
 .run-left > span { margin-right: auto; }
-.editor-wrap > .notice { margin: 0; }
 .pending-mask {
   position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; color: var(--muted);
   background: color-mix(in srgb, var(--panel) 72%, transparent); backdrop-filter: blur(1px);
