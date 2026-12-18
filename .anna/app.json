@@ -1,0 +1,8 @@
+{
+  "$schema": "anna-app-identity/v1",
+  "host": "https://staging.anna.partners",
+  "app_id": 378,
+  "slug": "req-deck",
+  "handle": "zlzhang",
+  "first_published_at": "2026-12-18T07:13:44.004Z"
+}

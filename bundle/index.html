@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>需求汇报 PPT 助手</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- Vendored libraries (CSP: script-src 'self' — no CDNs) -->
+    <script src="./vendor/pptxgen.bundle.js"></script>
+    <script src="./app.js" type="module"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">▦</span>
+        <span class="brand-name">需求汇报 PPT 助手</span>
+      </div>
+      <nav class="stepper" id="stepper" aria-label="步骤"></nav>
+    </header>
+
+    <main class="view" id="view"></main>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <footer class="statusbar">
+      <span id="host-status" class="pill">正在连接 Anna…</span>
+      <span id="save-status" class="save-status muted" role="status" hidden></span>
+      <span id="usage-status" class="muted">本次会话 AI 消耗：0 CU</span>
+    </footer>
+  </body>
+</html>

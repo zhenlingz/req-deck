@@ -1,0 +1,33 @@
+{
+  "schema": 4,
+  "required_executas": [],
+  "optional_executas": [],
+  "system_prompt_addendum": "需求汇报 PPT 助手（Requirement Deck）把用户的需求文档、会议纪要等工作文件整理成需求汇报 PPT。当用户想把需求/方案文档做成汇报 PPT、准备需求评审会或向领导汇报需求时，调用 open_app_view 打开本 App 的 main 视图；可在 payload 中传入 audience（\"leader\" 领导决策 或 \"review\" 需求评审会）与 minutes（汇报时长，分钟）。文件需要用户在窗口内上传，不要在聊天中直接撰写整份 PPT。",
+  "tags": ["ppt", "presentation", "requirements", "workplace", "report"],
+  "ui": {
+    "bundle": {
+      "format": "static-spa",
+      "entry": "index.html",
+      "external_origins": []
+    },
+    "views": [
+      {
+        "name": "main",
+        "title": "需求汇报 PPT 助手",
+        "default": true,
+        "default_size": { "w": 1100, "h": 720 },
+        "min_size": { "w": 800, "h": 560 },
+        "resizable": true,
+        "movable": true,
+        "single_instance": true
+      }
+    ],
+    "csp_overrides": {},
+    "state_merge": "last_writer_wins"
+  },
+  "dev": {
+    "fixtures": ["fixtures/*.jsonl"],
+    "seed_storage": {},
+    "user_id": 1
+  }
+}

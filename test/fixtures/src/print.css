@@ -1,0 +1,4 @@
+body { font-family: "PingFang SC", sans-serif; font-size: 12pt; line-height: 1.6; margin: 0 8mm; }
+h1 { font-size: 26pt; } h2 { font-size: 18pt; } h3 { font-size: 14pt; }
+table { border-collapse: collapse; } td, th { border: 1px solid #999; padding: 2pt 6pt; }
+header#title-block-header { display: none; }

@@ -1,0 +1,15 @@
+{
+  "slug": "req-deck",
+  "name": "需求汇报 PPT 助手",
+  "version": "0.1.0",
+  "tagline": "上传需求文档，选好向谁汇报，几分钟生成结论先行、数字可溯源、可编辑的需求汇报 PPT。",
+  "description": "把需求文档、会议纪要、方案材料拖进来，选择汇报对象（领导决策 / 需求评审会），AI 先给出一页摘要、关键数字、待澄清问题和大纲，确认后逐页生成内容，导出可在 PowerPoint / WPS 中继续编辑的 .pptx。\n\n- 懂汇报：内置领导决策与需求评审会两套叙事结构\n- 可溯源：每页记录来源章节（写进演讲备注，不占页面），数字自动与原文核对\n- 发现缺口：自动列出文档中缺失、模糊的需求\n- 数据不外流：文件在浏览器本地解析，只把你勾选的章节发送给 AI，原文不保存\n- 自动保存：生成的 PPT 自动保存在你的 Anna 账号里，随时回来继续修改和导出\n- 省额度：一份 PPT 通常只需 2 次 AI 调用，解析、核对、换主题、导出都不消耗额度",
+  "category": "productivity",
+  "logo_file": "assets/logo.png",
+  "screenshots": [
+    "assets/screenshots/1-editor.png",
+    "assets/screenshots/2-outline.png",
+    "assets/screenshots/3-content.png",
+    "assets/screenshots/4-works.png"
+  ]
+}

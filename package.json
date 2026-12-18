@@ -1,0 +1,21 @@
+{
+  "name": "req-deck",
+  "private": true,
+  "type": "module",
+  "description": "需求汇报 PPT 助手 — an Anna App",
+  "scripts": {
+    "dev": "anna-app dev --no-llm",
+    "dev:mock": "anna-app dev --mock-llm dev/mock-llm.jsonl",
+    "mock:fixture": "node scripts/make-mock-fixture.mjs",
+    "dev:real": "echo '⚠️  REAL LLM — this spends CU quota' && anna-app dev",
+    "validate": "anna-app validate --strict",
+    "vendor": "rm -rf bundle/vendor && mkdir -p bundle/vendor/pdfjs && cp node_modules/pptxgenjs/dist/pptxgen.bundle.js bundle/vendor/ && cp node_modules/pdfjs-dist/build/pdf.min.mjs node_modules/pdfjs-dist/build/pdf.worker.min.mjs bundle/vendor/pdfjs/ && cp -R node_modules/pdfjs-dist/cmaps bundle/vendor/pdfjs/cmaps && node scripts/write-notices.mjs",
+    "test": "node --test test/",
+    "preview:csp": "node scripts/csp-preview.mjs"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.12",
+    "pdfjs-dist": "6.5.438",
+    "pptxgenjs": "4.0.1"
+  }
+}

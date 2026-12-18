@@ -1,0 +1,26 @@
+# Python / uv
+.venv/
+__pycache__/
+*.egg-info/
+
+# Node
+node_modules/
+
+# Harness session recordings (may contain dev tokens) — commit curated fixtures explicitly
+fixtures/recordings/
+
+# Real work documents used for local testing — confidential, never commit or bundle
+samples/
+
+# Secrets — never commit
+.env
+.env.*
+credentials.json
+*.key
+
+# Office / WPS lock files (contain the local user name)
+.~*
+~$*
+
+# OS
+.DS_Store
