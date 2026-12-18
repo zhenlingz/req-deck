@@ -12,7 +12,7 @@ import { editorView } from "./lib/editor.js";
 import { LAYOUTS, newId } from "./lib/deck/schema.js";
 import { buildContext, labelsFor } from "./lib/ai/context.js";
 import { AiError, createAi, toAiError } from "./lib/ai/client.js";
-import { createDemoLlm } from "./lib/ai/demo.js";
+import { createDemoLlm, demoContext } from "./lib/ai/demo.js";
 import { estimate } from "./lib/ai/prompts.js";
 import { deckSkeleton, pagesOf, planDeck, planRequest, splitPages, writeRequest, writeSlides } from "./lib/ai/pipeline.js";
 import { uncheckedNumbers } from "./lib/verify.js";
@@ -518,6 +518,8 @@ function viewSettings() {
 
 const signatureOf = (context) => `${context.signature}|${state.settings.audience}|${state.settings.minutes}`;
 const demoAi = () => createAi(createDemoLlm(), {});
+/** The material the current plan was written from: the demo's fictional source for demo output, else the user's selection. */
+const planSource = () => (state.demo ? demoContext() : state.context);
 const isBlocked = () => state.aiBlocked === "disabled" || state.aiBlocked === "standalone";
 /** The last real call said the quota is used up: offer the demo next to "retry" (retrying costs nothing while it is). */
 const outOfQuota = () => state.aiBlocked === "quota";
@@ -599,7 +601,10 @@ async function runPlan({ demo = false } = {}) {
   state.planError = null;
   render();
   try {
-    const { plan, truncated } = await planDeck(demo ? demoAi() : state.ai, { settings: state.settings, pages, context, fileCount: readyFiles().length });
+    // Demo output cites the fictional source, so its refs are checked against that, not the upload.
+    const { plan, truncated } = demo
+      ? await planDeck(demoAi(), { settings: state.settings, pages, context: demoContext(), fileCount: 1 })
+      : await planDeck(state.ai, { settings: state.settings, pages, context, fileCount: readyFiles().length });
     plan.signature = signatureOf(context);
     state.plan = plan;
     state.context = context;
@@ -626,7 +631,7 @@ function viewPlanReview() {
   // live summary line (text edits don't re-render; structure changes do)
   const totals = h("div", { class: "estimate" });
   const refreshTotals = () => {
-    const req = writeRequest({ plan, settings: state.settings, pages: toWrite, context: state.context });
+    const req = writeRequest({ plan, settings: state.settings, pages: toWrite, context: planSource() });
     totals.textContent = `共 ${pages.length} 页：AI 撰写 ${toWrite.length} 页，其余由 App 直接生成。撰写会调用 1 次 AI：发送约 ${estimate(req.system, req.user).toLocaleString()} tokens，返回约 ${(320 * toWrite.length).toLocaleString()} tokens。`;
   };
   refreshTotals();
@@ -669,7 +674,7 @@ function viewPlanReview() {
         title,
         hint,
         fixed ? null : h("input", { type: "text", class: "outline-brief", value: o.brief, placeholder: "这一页要讲什么（写给 AI 的提示）", "aria-label": `第 ${idx + 1} 页要点提示`, oninput: (e) => { o.brief = e.target.value.trim(); } }),
-        o.sources.length ? h("div", { class: "chips" }, labelsFor(state.context, o.sources).map((l) => h("span", { class: "chip" }, l))) : null,
+        o.sources.length ? h("div", { class: "chips" }, labelsFor(planSource(), o.sources).map((l) => h("span", { class: "chip" }, l))) : null,
       ),
       fixed
         ? h("span")
@@ -700,7 +705,7 @@ function viewPlanReview() {
     field(review ? "需要会上拍板" : "需要的决策", h("input", { type: "text", value: sm.ask, oninput: (e) => { sm.ask = e.target.value.trim(); } }), "也会显示在结束页上"),
   );
   const numbersBox = plan.keyNumbers.length
-    ? h("div", { class: "side-block" }, h("h3", {}, "关键数字"), h("ul", { class: "kv" }, plan.keyNumbers.map((k) => h("li", {}, h("strong", {}, k.value), h("span", {}, k.label), k.source ? h("span", { class: "muted" }, labelsFor(state.context, [k.source])[0] || "") : null))))
+    ? h("div", { class: "side-block" }, h("h3", {}, "关键数字"), h("ul", { class: "kv" }, plan.keyNumbers.map((k) => h("li", {}, h("strong", {}, k.value), h("span", {}, k.label), k.source ? h("span", { class: "muted" }, labelsFor(planSource(), [k.source])[0] || "") : null))))
     : null;
   const TYPE = { missing: "缺失", vague: "模糊", conflict: "矛盾" };
   const questionsBox = h(
@@ -711,7 +716,7 @@ function viewPlanReview() {
       ? [
           h("p", { class: "muted" }, "勾选的问题会生成一页问题清单，放在结束页前。"),
           h("ul", { class: "questions" }, plan.openQuestions.map((q) =>
-            h("li", {}, h("label", {}, h("input", { type: "checkbox", checked: q.include, onchange: (e) => { q.include = e.target.checked; render(); } }), h("span", {}, h("span", { class: `tag q-${q.type}` }, TYPE[q.type]), q.q)), q.source ? h("span", { class: "muted q-src" }, labelsFor(state.context, [q.source])[0] || "") : null))),
+            h("li", {}, h("label", {}, h("input", { type: "checkbox", checked: q.include, onchange: (e) => { q.include = e.target.checked; render(); } }), h("span", {}, h("span", { class: `tag q-${q.type}` }, TYPE[q.type]), q.q)), q.source ? h("span", { class: "muted q-src" }, labelsFor(planSource(), [q.source])[0] || "") : null))),
         ]
       : h("p", { class: "muted" }, "AI 没有发现明显的缺失或矛盾。"),
   );
@@ -764,11 +769,11 @@ function field(label, control, hint) {
 async function startWriting() {
   const prev = state.deck;
   state.works?.flush(); // the deck being replaced keeps its latest edits
-  const { deck, toWrite } = deckSkeleton(state.plan, { context: state.context, settings: state.settings, meta: prev?.meta, theme: prev?.theme });
+  const { deck, toWrite } = deckSkeleton(state.plan, { context: planSource(), settings: state.settings, meta: prev?.meta, theme: prev?.theme });
   if (prev && state.deckPlan === state.plan) deck.id = prev.id; // rewriting the same outline updates the same saved work
   state.deck = deck;
   state.deckPlan = state.plan;
-  state.deckContext = state.context;
+  state.deckContext = planSource();
   autosave();
   state.editor = { current: 0 };
   state.run = null;

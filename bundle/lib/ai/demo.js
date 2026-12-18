@@ -2,6 +2,27 @@
 // (test/fixtures/src/points.md). Used when AI is unavailable (standalone
 // preview, `anna-app dev --no-llm`) and to generate the --mock-llm fixture,
 // so the whole pipeline runs without spending quota. No real project data.
+import { buildContext } from "./context.js";
+import { parseMarkdown } from "../ingest/text.js";
+import { buildDocument, flattenSections } from "../ingest/sections.js";
+
+/**
+ * The fictional material the demo was written from (same text as
+ * test/fixtures/src/points.md; a test keeps them equal). A demo deck is
+ * checked against this, never against the user's own upload.
+ */
+export const DEMO_SOURCE = "---\ntitle: 会员积分系统升级需求说明书\nauthor: 虚构示例\n---\n\n# 会员积分系统升级需求说明书\n\n本文档为**虚构测试材料**，用于验证解析器，不对应任何真实项目。\n\n## 修订记录\n\n| 版本 | 日期 | 说明 |\n|---|---|---|\n| v0.1 | 2027-01-05 | 初稿 |\n| v1.0 | 2027-01-20 | 评审后定稿 |\n\n## 1. 项目背景\n\n当前积分规则分散在**三个系统**中，客服每月处理约 1,200 起积分争议工单，\n平均处理时长 3.5 天。\n\n### 1.1 现状问题\n\n- 规则口径不一致，同一笔订单在不同渠道积分不同\n- 积分到账为 T+1，用户投诉集中在大促期间\n- 运营无法自助配置活动规则，依赖研发排期\n\n### 1.2 业务目标\n\n1. 积分争议工单下降 50%\n2. 积分到账时效从 T+1 缩短到实时\n3. 活动规则配置由运营自助完成\n\n## 2. 需求范围\n\n| 模块 | 说明 | 优先级 |\n|---|---|---|\n| 规则引擎 | 统一配置积分获取与消耗规则 | P0 |\n| 积分账户 | 实时余额、流水查询 | P0 |\n| 运营后台 | 活动配置、人工调账 | P1 |\n\n### 2.1 规则引擎\n\n支持按渠道、商品类目、会员等级配置积分倍率，规则变更需经过审批后生效。\n\n### 2.2 积分账户\n\n账户余额实时更新，流水保留 3 年，支持按时间、渠道筛选。\n\n## 3. 里程碑与资源\n\n- 2027-03：完成规则引擎\n- 2027-05：全量上线\n- 预计投入：研发 6 人 × 4 个月，预算 180 万元\n\n## 4. 待确认事项\n\n- 历史积分迁移口径\n- 第三方商城是否接入\n";
+
+let demoCtx = null;
+/** Context for demo output: the fictional source, every section selected. */
+export function demoContext() {
+  if (!demoCtx) {
+    const doc = buildDocument(parseMarkdown(DEMO_SOURCE), { fileId: "demo", fileName: "会员积分系统升级需求说明书.md" });
+    const selected = new Set(flattenSections(doc.sections).filter((x) => !x.noise).map((x) => x.id));
+    demoCtx = buildContext([{ doc, name: "会员积分系统升级需求说明书.md" }], selected);
+  }
+  return demoCtx;
+}
 
 export const DEMO_PLAN = {
   title: "会员积分系统升级需求汇报",
@@ -41,8 +62,7 @@ export const DEMO_LINES = [
   { i: 3, layout: "table", columns: ["模块", "说明", "优先级", "一期"], rows: [["规则引擎", "统一配置积分获取与消耗规则", "P0", "是"], ["积分账户", "实时余额、流水查询", "P0", "是"], ["运营后台", "活动配置、人工调账", "P1", "否"]], notes: "重点说为什么运营后台放到二期：一期先解决口径统一和实时到账这两个引发投诉的问题。可能被问运营什么时候能自助配置，如实说上线时间还没定。", sources: ["F1-6", "F1-7", "F1-8"] },
   { i: 4, layout: "stats", stats: [{ value: "3 个", label: "积分规则所在系统", source: "F1-3" }, { value: "1,200 起", label: "每月积分争议工单", source: "F1-3" }, { value: "3.5 天", label: "争议平均处理时长", source: "F1-3" }], note: "规则分散是根因，争议量和处理时长是结果", notes: "先停一下让数字说话。三个系统各算各的，是争议的根因；争议量和处理时长是结果。然后引出：规则统一后，后两个数字都会降下来。", sources: ["F1-3"] },
   { i: 5, layout: "process", steps: [{ h: "需求评审", d: "确认迁移口径与商城范围" }, { h: "规则引擎", d: "2027-03 完成" }, { h: "全量上线", d: "2027-05 全渠道切换" }], notes: "强调 3 月先交付规则引擎，是整个计划的关键节点。投入是研发 6 人 × 4 个月，如果被问能不能提前，答案取决于迁移口径什么时候定下来。", sources: ["F1-9"] },
-  // "约 30%" is deliberately not in the material: the number check should flag it.
-  { i: 6, layout: "table", columns: ["风险", "影响", "应对"], rows: [["历史积分迁移口径未定", "可能影响 5 月上线", "[待补充]"], ["第三方商城是否接入未定", "影响预算约 30%", "[待补充]"]], notes: "这两项都还没有结论，应对措施要在会后补上。如果领导问谁来定，引到下一页的行动安排。", sources: ["F1-10"] },
+  { i: 6, layout: "table", columns: ["风险", "影响", "应对"], rows: [["历史积分迁移口径未定", "可能影响 5 月上线", "[待补充]"], ["第三方商城是否接入未定", "可能增加一期预算，幅度 [待补充]", "[待补充]"]], notes: "这两项都还没有结论，材料里也没有给出对工期和预算的具体影响，应对措施要在会后补上。如果领导问谁来定，引到下一页的行动安排。", sources: ["F1-10"] },
   { i: 7, layout: "bullets", points: ["会上批准一期范围与 180 万元预算", "会后确定迁移口径和商城接入，负责人 [待补充]", "2027-03 交付规则引擎，2027-05 全量上线"], notes: "第一条请领导当场拍板；第二条需要指定负责人和时间，最好会上就定下来。", sources: ["F1-6", "F1-9", "F1-10"] },
 ];
 

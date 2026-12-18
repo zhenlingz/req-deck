@@ -8,7 +8,8 @@ import { ObjectStream, extractJson } from "../bundle/lib/ai/json.js";
 import { buildContext, docsFor, materialsBlock } from "../bundle/lib/ai/context.js";
 import { WRITE_SYSTEM_PROMPT, planSystemPrompt, planUserPrompt, writeMaxTokens } from "../bundle/lib/ai/prompts.js";
 import { AiError, costOf, createAi, toAiError } from "../bundle/lib/ai/client.js";
-import { DEMO_LINES, DEMO_PLAN, DEMO_WRITE_TEXT, createDemoLlm } from "../bundle/lib/ai/demo.js";
+import { DEMO_LINES, DEMO_PLAN, DEMO_SOURCE, DEMO_WRITE_TEXT, createDemoLlm, demoContext } from "../bundle/lib/ai/demo.js";
+import { readFileSync } from "node:fs";
 import { closingLine, deckSkeleton, normalizePlan, planDeck, planRequest, splitPages, writeRequest, writeSlides } from "../bundle/lib/ai/pipeline.js";
 import { numbersIn, uncheckedNumbers } from "../bundle/lib/verify.js";
 import { layoutSlide } from "../bundle/lib/deck/layout.js";
@@ -193,7 +194,9 @@ test("demo pipeline: plan → outline → streamed pages → deck that lays out 
     assert.deepEqual(warnings, [], `slide ${index + 1} fits`);
   });
   const flagged = deck.slides.map((s) => uncheckedNumbers(s, ctx)).map((n, i) => (n.length ? `${i + 1}:${n.join(",")}` : "")).filter(Boolean);
-  assert.deepEqual(flagged, ["7:30%"], "only the number missing from the material is flagged");
+  assert.deepEqual(flagged, [], "every number in the demo is in the fictional source");
+  const invented = { ...deck.slides[6], rows: [["第三方商城是否接入未定", "影响预算约 30%", "[待补充]"]] };
+  assert.deepEqual(uncheckedNumbers(invented, ctx), ["30%"], "a number missing from the cited sections is flagged");
 
   const { pptx, warnings } = buildPptx(deck, PptxGenJS);
   assert.deepEqual(warnings, []);
@@ -344,3 +347,19 @@ test("uncheckedNumbers: matches the cited sections, not substrings", async () =>
   assert.deepEqual(uncheckedNumbers(slide(["预算 180 万元"], []), ctx), [], "no refs: search all selected material");
   assert.deepEqual(uncheckedNumbers({ layout: "cover", title: "2099 年规划" }, ctx), []);
 });
+
+test("demo output is checked against its own fictional source, not the user's upload", async () => {
+  assert.equal(DEMO_SOURCE, readFileSync(fixture("src/points.md"), "utf8"), "DEMO_SOURCE matches test/fixtures/src/points.md");
+  const ctx = demoContext();
+  const fixtureCtx = await pointsContext();
+  assert.deepEqual(ctx.docs.map((d) => `${d.ref} ${d.title}`), fixtureCtx.docs.map((d) => `${d.ref} ${d.title}`), "same refs as the fixture");
+  const cited = [...DEMO_PLAN.slides.flatMap((s) => s.sources || []), ...DEMO_LINES.flatMap((l) => l.sources || []), ...DEMO_PLAN.keyNumbers.map((k) => k.source)];
+  assert.ok(cited.every((r) => ctx.byRef.has(r)), "every ref the demo cites exists in its source");
+
+  // The bug this guards: demo slides checked against an unrelated upload flagged 50% etc.
+  const other = buildContext([{ doc: (await parseFile(fixture("src/points-plain.txt"))).doc, name: "points-plain.txt" }], new Set(["f:1", "f:2", "f:3"]));
+  const twoCol = { layout: "two-column", left: { h: "现状", points: [] }, right: { h: "目标", points: ["积分争议工单下降 50%"] }, refs: ["F1-5"] };
+  assert.deepEqual(uncheckedNumbers(twoCol, other), ["50%"], "against someone else's material it would be flagged");
+  assert.deepEqual(uncheckedNumbers(twoCol, ctx), [], "against the demo source it is found");
+});
+
