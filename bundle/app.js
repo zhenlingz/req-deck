@@ -587,7 +587,7 @@ function viewPlanStart() {
       h("li", {}, `发送给 AI 的内容：${context.docs.length} 个章节，约 ${context.tokens.toLocaleString()} tokens`),
     ),
     body,
-    isBlocked() || outOfQuota() ? h("p", { class: "muted" }, "示例结果来自一份虚构的《会员积分系统升级需求说明书》，与你上传的文件无关，只用来体验后续流程。") : null,
+    isBlocked() || outOfQuota() ? h("p", { class: "muted" }, "示例结果基于虚构文件生成，与当前上传的文件无关。") : null,
     h("div", { class: "actions" }, actions),
   );
 }
@@ -729,7 +729,7 @@ function viewPlanReview() {
     { class: "stack" },
     outOfQuota() && !state.demo ? h("div", { class: "notice warn" }, "AI 额度已用完，现在撰写会失败。可以先修改大纲，额度恢复后再点「开始撰写」。") : null,
     stale ? h("div", { class: "notice warn" }, "你在上一步修改了材料或设置，这份大纲仍基于修改前的内容。", " ", confirmButton("按新内容重新生成", "再点一次：重新生成会消耗额度", () => runPlan({ demo: state.demo }), "btn small")) : null,
-    state.demo ? h("div", { class: "notice" }, "示例结果：内容来自虚构的《会员积分系统升级需求说明书》，与你上传的文件无关。") : null,
+    state.demo ? h("div", { class: "notice" }, "示例结果基于虚构文件生成，与当前上传的文件无关。") : null,
     h(
       "div",
       { class: "plan-grid" },
@@ -867,7 +867,7 @@ function viewExport() {
   return h(
     "div",
     { class: "editor-wrap" },
-    state.demo ? h("div", { class: "notice" }, "示例结果：内容来自虚构的《会员积分系统升级需求说明书》，与你上传的文件无关。") : null,
+    state.demo ? h("div", { class: "notice" }, "示例结果基于虚构文件生成，与当前上传的文件无关。") : null,
     !state.deckContext && !state.demo
       ? h("div", { class: "notice" }, "这是之前保存的作品，可以继续编辑和导出。原文没有保存，所以这里不做数字核对，也不能查看原文。")
       : null,
